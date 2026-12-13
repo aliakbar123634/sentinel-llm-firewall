@@ -6,8 +6,12 @@ class GuardRequest(BaseModel):
 
 class GuardResponse(BaseModel):
     trace_id: str
-    verdict: str
     reasons: list[str]
+    verdict: str  # "allow", "flag", ya "block"
+    injection_score: float
+    pii_found: list[str]
+    redacted_prompt: str
+   
 
 class TraceDetail(BaseModel):
     trace_id:str

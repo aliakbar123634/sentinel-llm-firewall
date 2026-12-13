@@ -9,7 +9,7 @@ import uuid
 from app.store import save_trace , get_trace
 from datetime import datetime, timezone
 from app.guards.injection import InjectionRule , detect_injection
-
+from app.guards.input_guard import evaluate_input
 
 @asynccontextmanager
 async def lifespan(app:FastAPI):
@@ -41,37 +41,38 @@ def health_check():
 def guard(request:GuardRequest , response:Response, api_key:str=Depends(verify_api_key)):
     start_time=time.perf_counter()
     trace_id=str(uuid.uuid4())
-    # Prompt ko injection detector se scan karein
-    injection_result=detect_injection(request.prompt)
-    score=injection_result["score"]
-    matched_patterns=injection_result["matched_patterns"]
-    verdict="allow"
-    # 2. Score ki bunyad par faisla (verdict) karein
-    if score >= 0.5:
-        verdict="block"
-        reasons = matched_patterns
-    else:
-        verdict="allow"
-        reasons=[]    
-    # reasons=[]
-    # latency_ms=((time.perf_counter()-start_time)*1000, 3)
+    # Real Input Guard chalayein (Injection + PII Redaction)
+    result = evaluate_input(request.prompt, request.context)
     latency_ms = round((time.perf_counter() - start_time) * 1000, 3)
-    save_trace({
-        "trace_id":trace_id,
-        "time":datetime.now(timezone.utc).isoformat(),
-        "latency":latency_ms,
-        "verdict":verdict,
-        "tokens": len(request.prompt) // 4,
-        "cost":0.0,
-        "redacted_prompt":"[REDACTED_STUB]",
-    })
-    response.headers["X-Trace-ID"]=trace_id
-    return GuardResponse(
-        trace_id=trace_id,
-        verdict=verdict,
-        reasons=reasons,
+    estimated_tokens = max(1, len(request.prompt) // 4)
+
+    # SQLite mein sirf redacted_prompt aur real verdict save karein
+    save_trace(
+        {
+            "trace_id": trace_id,
+            "time": datetime.now(timezone.utc).isoformat(),
+            "latency": latency_ms,
+            "verdict": result["verdict"],
+            "tokens": estimated_tokens,
+            "cost": 0.0,
+            "redacted_prompt": result["redacted_prompt"],
+        }
     )
-    # return GuardResponse(verdict="allow", reasons=[])
+
+    # Header mein X-Trace-ID wapas bhejein
+    response.headers["X-Trace-ID"] = trace_id
+    
+    
+    return GuardResponse(
+        verdict=result["verdict"],
+        injection_score=result["injection_score"],
+        pii_found=result["pii_found"],
+        redacted_prompt=result["redacted_prompt"],
+        reasons=result["reasons"],
+        trace_id=trace_id,
+    )
+
+
 
 
 @app.get("/v1/traces/{trace_id}", response_model=TraceDetail)
