@@ -1,4 +1,5 @@
 import sqlite3
+import json
 
 DB_PATH = "app/sentinel.db"
 
@@ -19,7 +20,13 @@ def init_db():
             verdict TEXT,
             tokens INTEGER,
             cost REAL,
-            redacted_prompt TEXT
+            redacted_prompt TEXT,
+            output_checked INTEGER DEFAULT 0,
+            grounded_score REAL,
+            output_verdict TEXT,
+            unsupported_claims TEXT DEFAULT '[]',
+            judge_reason TEXT,
+            judge_model TEXT
         ) 
         """)
     conn.commit()
@@ -30,8 +37,8 @@ def save_trace(trace_data: dict):
     conn = get_db_connection()
     conn.execute(
         """
-        INSERT INTO traces (trace_id, time, latency, verdict, tokens, cost, redacted_prompt)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO traces (trace_id, time, latency, verdict, tokens, cost, redacted_prompt , output_checked, grounded_score , output_verdict , unsupported_claims , judge_reason, judge_model )
+        VALUES (?, ?, ?, ?, ?, ?, ? , ?, ?, ?, ?, ?, ?)
     """,
         (
             trace_data["trace_id"],
@@ -41,18 +48,40 @@ def save_trace(trace_data: dict):
             trace_data["tokens"],
             trace_data["cost"],
             trace_data["redacted_prompt"],
+            1 if trace_data.get("output_checked") else 0,
+            trace_data.get("grounded_score"),
+            trace_data.get("output_verdict"),
+            json.dumps(trace_data.get("unsupported_claims" , [])),
+            trace_data.get("judge_reason"),
+            trace_data.get("judge_model")
         ),
     )
     conn.commit()
     conn.close()
 
 
+
 def get_trace(trace_id: str):
     conn = get_db_connection()
+
     trace = conn.execute(
-        "SELECT * FROM traces WHERE trace_id = ?", (trace_id,)
+        "SELECT * FROM traces WHERE trace_id = ?",
+        (trace_id,)
     ).fetchone()
+
     conn.close()
+
     if trace is None:
         return None
-    return dict(trace)
+
+    data = dict(trace)
+
+    # SQLite INTEGER (0/1) to Python Boolean
+    data["output_checked"] = bool(data.get("output_checked", 0))
+
+    # JSON string to Python list
+    data["unsupported_claims"] = json.loads(
+        data.get("unsupported_claims") or "[]"
+    )
+
+    return data

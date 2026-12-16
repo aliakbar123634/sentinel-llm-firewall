@@ -1,8 +1,10 @@
-from pydantic import BaseModel
+from pydantic import BaseModel , Field
+from typing import Optional
 
 class GuardRequest(BaseModel):
     prompt: str
     context: str | None = None
+    answer: str | None = None    # <-- YE LINE ADD KARO
 
 class GuardResponse(BaseModel):
     trace_id: str
@@ -11,13 +13,36 @@ class GuardResponse(BaseModel):
     injection_score: float
     pii_found: list[str]
     redacted_prompt: str
+
+    output_checked: bool = False
+    output_verdict: Optional[str] = None
+    grounded_score: Optional[float] = None
+    unsupported_claims: list[str] = Field(default_factory=list)
+    judge_reason: Optional[str] = None
+    warning: Optional[str] = None
    
 
 class TraceDetail(BaseModel):
     trace_id:str
     time:str
     latency:float
-    verdict:str
+    verdict:str      # allow / flag / block
     tokens:int
     cost:float
     redacted_prompt: str
+    output_checked:bool = False
+    grounded_score: Optional[float] = None
+    output_verdict:Optional[str] = None           #   allow / flag / block
+    unsupported_claims:list[str]
+    judge_reason: str | None = None
+    judge_model:str
+
+
+class OutputResult(BaseModel):
+    output_verdict: str
+    grounded_score: Optional[float] = None
+    answer: Optional[str] = None
+    warning: Optional[str] = None
+    unsupported_claims: list[str] = Field(default_factory=list)
+    judge_reason: Optional[str] = None
+    error: Optional[str] = None
