@@ -1,6 +1,6 @@
-from fastapi import FastAPI , Depends , HTTPException , Security , Response
+from fastapi import FastAPI , Depends , HTTPException , Security , Response , Request
 from fastapi.security import APIKeyHeader
-from app.config import settings
+from app.config import settings , estimate_cost
 from app.models import GuardRequest , GuardResponse , TraceDetail
 from contextlib import asynccontextmanager
 from .store import init_db
@@ -26,6 +26,17 @@ app=FastAPI(
     lifespan=lifespan,
 )
 
+@app.middleware("http")
+async def timming_middleware(request:Request , call_next):
+    start_time = time.perf_counter()
+    response = await call_next(request)
+    end_time = time.perf_counter()
+    latency_ms = (end_time - start_time) * 1000
+    response.headers["X-Latency-Ms"] = f"{latency_ms:.2f}"
+    return response
+
+
+
 api_key_header=APIKeyHeader(name="X-API-Key", scheme_name="API Key" , auto_error=False)
 
 def verify_api_key(api_key:str| None = Security(api_key_header)):
@@ -46,12 +57,18 @@ async def guard(request:GuardRequest , response:Response, api_key:str=Depends(ve
     result = evaluate_input(request.prompt, request.context)
     output_checked=False
     output_result=None
+    tokens_in=0
+    tokens_out=0
+    cost_usd=0.0
     if result['verdict'] != "block" and request.answer and request.context:
         output_checked=True
         output_result=await evaluate_output(
             context=request.context,
             answer=request.answer
         )
+        tokens_in=output_result.tokens_in or 0
+        tokens_out=output_result.tokens_out or 0
+        cost_usd=estimate_cost(tokens_in , tokens_out)
     latency_ms = round((time.perf_counter() - start_time) * 1000, 3)
 
     estimated_tokens = max(1, len(request.prompt) // 4)
@@ -71,6 +88,9 @@ async def guard(request:GuardRequest , response:Response, api_key:str=Depends(ve
         unsupported_claims = output_result.unsupported_claims
         judge_reason = output_result.judge_reason
         warning = output_result.warning
+        tokens_in=tokens_in
+        tokens_out=tokens_out
+        cost_usd=cost_usd
 
         if output_checked:
             judge_model = settings.JUDGE_MODEL                
@@ -84,6 +104,9 @@ async def guard(request:GuardRequest , response:Response, api_key:str=Depends(ve
         "verdict": result["verdict"],
         "tokens": estimated_tokens,
         "cost": 0.0,
+        "tokens_in":tokens_in,
+        "tokens_out":tokens_out,
+        "cost_usd":cost_usd,
         "redacted_prompt": result["redacted_prompt"],
         "output_checked": output_checked,
         "grounded_score": grounded_score,

@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     JUDGE_MODEL:str
     GROUNDED_THRESHOLD:float
     JUDGE_TIMEOUT_SEC:int
+    GROQ_RATE_IN_PER_1M=float
+    GROQ_RATE_OUT_PER_1M=float
+
     model_config=SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -18,6 +21,11 @@ class Settings(BaseSettings):
 
 
 settings=Settings()
+
+def estimate_cost(t_in, t_out):
+    input_cost=(t_in/1000000)*settings.GROQ_RATE_IN_PER_1M
+    output_cost=(t_out/1000000)*settings.GROQ_RATE_OUT_PER_1M
+    return round(input_cost+output_cost)
 
 # LLM call here 
 

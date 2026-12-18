@@ -46,3 +46,4 @@ class OutputResult(BaseModel):
     unsupported_claims: list[str] = Field(default_factory=list)
     judge_reason: Optional[str] = None
     error: Optional[str] = None
+
