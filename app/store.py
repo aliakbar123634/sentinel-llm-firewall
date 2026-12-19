@@ -30,7 +30,7 @@ def init_db():
             latency_ms REAL,
             tokens_in INTEGER DEFAULT 0,
             tokens_out INTEGER DEFAULT 0,
-            cost_usd REAL DEFAULT 0.0,
+            cost_usd REAL DEFAULT 0.0
         ) 
         """)
     conn.commit()
@@ -59,9 +59,10 @@ def save_trace(trace_data: dict):
             trace_data.get("judge_reason"),
             trace_data.get("judge_model"),
             trace_data.get("latency_ms"),
-            1 if trace_data.get("tokens_in") else 0,
-            1 if trace_data.get("tokens_out") else 0,
-            1 if trace_data.get("cost_usd") else 0.0
+            trace_data.get("tokens_in") or 0,
+            trace_data.get("tokens_out") or 0,
+            trace_data.get("cost_usd") or 0.0
+
         ),
     )
     conn.commit()

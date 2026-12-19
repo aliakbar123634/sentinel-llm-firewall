@@ -35,7 +35,10 @@ class TraceDetail(BaseModel):
     output_verdict:Optional[str] = None           #   allow / flag / block
     unsupported_claims:list[str]
     judge_reason: str | None = None
-    judge_model:str
+    judge_model:str | None = None
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cost_usd: float = 0.0
 
 
 class OutputResult(BaseModel):
@@ -46,4 +49,6 @@ class OutputResult(BaseModel):
     unsupported_claims: list[str] = Field(default_factory=list)
     judge_reason: Optional[str] = None
     error: Optional[str] = None
+    tokens_in: int = 0 # <-- ye do line joro
+    tokens_out: int = 0
 

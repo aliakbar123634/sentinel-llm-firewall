@@ -39,7 +39,12 @@ async def call_groq_judge(judge_prompt: str) -> str:
         
     )
     # return response.choices[0].message.content
-    return response.choices[0].message.content
+    usage = response.usage
+    tokens_in = usage.prompt_tokens if usage else 0
+    tokens_out = usage.completion_tokens if usage else 0
+
+    return response.choices[0].message.content, tokens_in, tokens_out
+
 
 # def parse_judge_response(raw_json: str)->str:
 def parse_judge_response(raw_json: str) -> dict:    
@@ -119,22 +124,15 @@ def decide_output_verdict(score: float, threshold: float, claims: list) -> dict:
 async def evaluate_output(context: str ,answer: str) :
     try:
         propmt= build_judge_prompt(context ,answer)
-        raw_response=await call_groq_judge(propmt)
-        parsed_data=parse_judge_response(raw_response)
+        raw_response , tokens_in, tokens_out=await call_groq_judge(propmt)
+        parsed_data=parse_judge_response(raw_response , )
         decision = decide_output_verdict(score=parsed_data["score"], threshold=settings.GROUNDED_THRESHOLD, claims=parsed_data["claims"])
         if decision["verdict"] == "block":
             final_answer = None
         else:
             final_answer = answer    
 
-        # return OutputResult(
-        #     verdict=decision['verdict'],
-        #     score=parsed_data['score'],
-        #     answer=final_answer,
-        #     warning=decision["warning"],
-        #     unsupported_claims=parsed_data['claims'],
-        #     reason=parsed_data["reason"]
-        # )
+
 
 
         return OutputResult(
@@ -143,7 +141,9 @@ async def evaluate_output(context: str ,answer: str) :
     answer=final_answer,
     warning=decision["warning"],
     unsupported_claims=decision["claims"],
-    judge_reason=parsed_data["reason"]
+    judge_reason=parsed_data["reason"],
+    tokens_in=tokens_in, # <-- ab asal number jayega
+    tokens_out=tokens_out,
 )
     except Exception as error:
 
@@ -162,7 +162,10 @@ async def evaluate_output(context: str ,answer: str) :
         warning="Output evaluation failed",
         unsupported_claims=[],
         judge_reason=None,
-        error=str(error)
+        error=str(error),
+
+
+
     )
 
 
