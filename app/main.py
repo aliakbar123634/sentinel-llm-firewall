@@ -1,5 +1,6 @@
 from fastapi import FastAPI , Depends , HTTPException , Security , Response , Request
 from fastapi.security import APIKeyHeader
+from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings , estimate_cost
 from app.models import GuardRequest , GuardResponse , TraceDetail
 from contextlib import asynccontextmanager
@@ -11,6 +12,8 @@ from datetime import datetime, timezone
 from app.guards.injection import InjectionRule , detect_injection
 from app.guards.input_guard import evaluate_input
 from app.output_guard import evaluate_output
+from app.models import StatsResponsefields
+from .store import get_db_connection
 
 @asynccontextmanager
 async def lifespan(app:FastAPI):
@@ -24,6 +27,18 @@ app=FastAPI(
     description="Security and guardrail layer for LLM applications",
     version="0.1.0",
     lifespan=lifespan,
+)
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5500",
+        "http://127.0.0.1:5500"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 @app.middleware("http")
@@ -147,8 +162,45 @@ def read_trace(trace_id: str, api_key: str = Depends(verify_api_key)):
     return trace
 
 
+@app.get("/v1/stats", response_model=StatsResponsefields)
+# async def stats_endpoint():
+async def stats_endpoint(api_key: str = Depends(verify_api_key)):
+    conn=get_db_connection()
+    # Query 1: Overall statistics
+    stats=conn.execute("""
+    SELECT 
+    COUNT (*) AS total_requests,
+    AVG(latency_ms) AS avg_latency_ms,
+    SUM(tokens_in) AS total_tokens_in,
+    SUM(tokens_out) AS total_tokens_out,
+    SUM(cost_usd) AS total_cost_usd
+    FROM traces
+    """).fetchone()
+    # Query 2: Count each verdict
+    verdict_rows=conn.execute("""
+    SELECT verdict , COUNT(*) AS count
+    FROM traces
+    GROUP BY verdict
+    """).fetchall()
+    # Convert rows into dictionary
+    verdict_counts = {}
+    for row in verdict_rows:
+        verdict = row["verdict"]
+        count = row["count"]
+        verdict_counts[verdict] = count
 
-
+    result= {
+        "total_requests":stats["total_requests"],
+        "allowed":verdict_counts.get("allow", 0),
+        "blocked":verdict_counts.get("block", 0),
+        "flagged":verdict_counts.get("flag", 0),
+        "avg_latency_ms": stats["avg_latency_ms"] or 0.0,
+        "total_tokens_in": stats["total_tokens_in"] or 0,
+        "total_tokens_out": stats["total_tokens_out"] or 0,
+        "total_cost_usd": stats["total_cost_usd"] or 0.0        
+    }    
+    conn.close()
+    return result
 
 
 

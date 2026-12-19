@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentinel LLM Firewall Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #111827;
+            color: white;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #9ca3af;
+            margin-bottom: 25px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #374151;
+            border-radius: 8px;
+            background: #1f2937;
+            color: white;
+        }
+
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            background: #2563eb;
+            color: white;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .status {
+            color: #9ca3af;
+            margin-bottom: 20px;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .card {
+            background: #1f2937;
+            padding: 25px;
+            border-radius: 12px;
+            border: 1px solid #374151;
+        }
+
+        .card h3 {
+            color: #9ca3af;
+            font-size: 15px;
+            margin-bottom: 15px;
+        }
+
+        .card p {
+            font-size: 30px;
+            font-weight: bold;
+        }
+
+        @media (max-width: 600px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>Sentinel LLM Firewall</h1>
+        <p class="subtitle">System Observability Dashboard</p>
+
+        <div class="controls">
+            <input
+                type="password"
+                id="apiKey"
+                placeholder="Enter your API key"
+            >
+
+            <button onclick="loadStats()">Refresh Stats</button>
+        </div>
+
+        <p class="status" id="status">Enter API key to load dashboard.</p>
+
+        <div class="dashboard">
+
+            <div class="card">
+                <h3>Total Requests</h3>
+                <p id="totalRequests">--</p>
+            </div>
+
+            <div class="card">
+                <h3>Blocked Requests</h3>
+                <p id="blockedRequests">--</p>
+            </div>
+
+            <div class="card">
+                <h3>Average Latency</h3>
+                <p id="avgLatency">--</p>
+            </div>
+
+            <div class="card">
+                <h3>Total Cost</h3>
+                <p id="totalCost">--</p>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+        async function loadStats() {
+
+            const apiKey = document.getElementById("apiKey").value;
+            const status = document.getElementById("status");
+
+            if (!apiKey) {
+                status.textContent = "Please enter your API key.";
+                return;
+            }
+
+            status.textContent = "Loading dashboard...";
+
+            try {
+                const response = await fetch(
+                    "http://127.0.0.1:8000/v1/stats",
+                    {
+                        method: "GET",
+                        headers: {
+                            "X-API-Key": apiKey
+                        }
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Request failed: " + response.status);
+                }
+
+                const data = await response.json();
+
+                document.getElementById("totalRequests").textContent =
+                    data.total_requests;
+
+                document.getElementById("blockedRequests").textContent =
+                    data.blocked;
+
+                document.getElementById("avgLatency").textContent =
+                    Number(data.avg_latency_ms).toFixed(2) + " ms";
+
+                document.getElementById("totalCost").textContent =
+                    "$" + Number(data.total_cost_usd).toFixed(6);
+
+                status.textContent = "Dashboard updated successfully.";
+
+            } catch (error) {
+                status.textContent = "Error: " + error.message;
+            }
+        }
+    </script>
+
+</body>
+</html>

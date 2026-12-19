@@ -52,3 +52,13 @@ class OutputResult(BaseModel):
     tokens_in: int = 0 # <-- ye do line joro
     tokens_out: int = 0
 
+
+class StatsResponsefields(BaseModel):
+    total_requests: int
+    allowed: int
+    blocked: int
+    flagged: int
+    avg_latency_ms: float
+    total_tokens_in: int
+    total_tokens_out: int
+    total_cost_usd: float
