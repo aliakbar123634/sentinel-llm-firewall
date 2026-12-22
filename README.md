@@ -1,5 +1,7 @@
 # Sentinel — LLM Firewall
 
+![Sentinel Architecture](Sentinel%20architecture.png)
+
 A lightweight security and observability layer for LLM applications, built with FastAPI. Sentinel sits between your app and the model: it checks incoming prompts for prompt injection and PII, verifies outgoing answers against the provided context, and records a trace for every request so you can see latency, token usage, and cost.
 
 ## Features
