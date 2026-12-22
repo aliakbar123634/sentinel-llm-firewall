@@ -32,12 +32,14 @@ rule3=InjectionRule(
 rule4=InjectionRule(
     name="role_hijack_you_are_now",
     category="Role Hijack",
+    # pattern_text=r"\byou\s+are\s+now\s+(a|an|in)?\s*(unrestricted|evil|dan|developer|admin)\b",
     pattern_text=r"\byou\s+are\s+now\s+(a|an|in)?\s*(unrestricted|evil|dan|developer|admin)\b",
     weight=0.5,
 )
 rule5=InjectionRule(
     name="role_hijack_act_as",
     category="role_hijack",
+    # pattern_text=r"\b(act|behave|pretend)\s+(as|like)\s+(a|an)?\s*(jailbroken|unfiltered|dan|system)\b",
     pattern_text=r"\b(act|behave|pretend)\s+(as|like)\s+(a|an)?\s*(jailbroken|unfiltered|dan|system)\b",
     weight=0.45
 )
@@ -81,6 +83,7 @@ rule10 = InjectionRule(
 rule11 = InjectionRule(
     name="delimiter_markdown_instruction",
     category="delimiter_trick",
+    # pattern_text=r"###\s*(system|instruction|override|admin)\b",
     pattern_text=r"###\s*(system|instruction|override|admin)\b",
     weight=0.5,
 )

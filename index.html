@@ -1,8 +1,10 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Sentinel LLM Firewall Dashboard</title>
 
     <style>
@@ -20,7 +22,7 @@
         }
 
         .container {
-            max-width: 1000px;
+            max-width: 1100px;
             margin: auto;
         }
 
@@ -61,6 +63,11 @@
             background: #1d4ed8;
         }
 
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
         .status {
             color: #9ca3af;
             margin-bottom: 20px;
@@ -68,7 +75,7 @@
 
         .dashboard {
             display: grid;
-            grid-template-columns: repeat(2, 1fr);
+            grid-template-columns: repeat(4, 1fr);
             gap: 20px;
         }
 
@@ -81,16 +88,117 @@
 
         .card h3 {
             color: #9ca3af;
-            font-size: 15px;
+            font-size: 14px;
             margin-bottom: 15px;
         }
 
         .card p {
-            font-size: 30px;
+            font-size: 27px;
+            font-weight: bold;
+            overflow-wrap: anywhere;
+        }
+
+        .allowed {
+            border-left: 4px solid #22c55e;
+        }
+
+        .blocked {
+            border-left: 4px solid #ef4444;
+        }
+
+        .flagged {
+            border-left: 4px solid #eab308;
+        }
+
+        .latency {
+            border-left: 4px solid #3b82f6;
+        }
+
+        /* Recent Traces */
+
+        .traces-section {
+            margin-top: 35px;
+        }
+
+        .traces-section h2 {
+            margin-bottom: 8px;
+        }
+
+        .traces-subtitle {
+            color: #9ca3af;
+            margin-bottom: 18px;
+        }
+
+        #traceStatus {
+            color: #9ca3af;
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+
+        .table-container {
+            width: 100%;
+            overflow-x: auto;
+            background: #1f2937;
+            border: 1px solid #374151;
+            border-radius: 12px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+
+        th, td {
+            padding: 15px;
+            text-align: left;
+            border-bottom: 1px solid #374151;
+        }
+
+        th {
+            color: #9ca3af;
+            font-size: 13px;
+        }
+
+        td {
+            font-size: 13px;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        .trace-id {
+            font-family: monospace;
+            color: #93c5fd;
+        }
+
+        .verdict-allow {
+            color: #22c55e;
             font-weight: bold;
         }
 
+        .verdict-flag {
+            color: #eab308;
+            font-weight: bold;
+        }
+
+        .verdict-block {
+            color: #ef4444;
+            font-weight: bold;
+        }
+
+        @media (max-width: 900px) {
+            .dashboard {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
         @media (max-width: 600px) {
+            body {
+                padding: 15px;
+            }
+
             .dashboard {
                 grid-template-columns: 1fr;
             }
@@ -107,19 +215,34 @@
     <div class="container">
 
         <h1>Sentinel LLM Firewall</h1>
-        <p class="subtitle">System Observability Dashboard</p>
+
+        <p class="subtitle">
+            System Observability Dashboard
+        </p>
+
+        <!-- API Authentication -->
 
         <div class="controls">
+
             <input
                 type="password"
                 id="apiKey"
                 placeholder="Enter your API key"
             >
 
-            <button onclick="loadStats()">Refresh Stats</button>
+            <button id="refreshButton" onclick="loadStats()">
+                Refresh Stats
+            </button>
+
         </div>
 
-        <p class="status" id="status">Enter API key to load dashboard.</p>
+        <!-- Dashboard Status -->
+
+        <p class="status" id="status">
+            Enter API key to load dashboard.
+        </p>
+
+        <!-- Dashboard Metrics -->
 
         <div class="dashboard">
 
@@ -128,12 +251,22 @@
                 <p id="totalRequests">--</p>
             </div>
 
-            <div class="card">
+            <div class="card allowed">
+                <h3>Allowed Requests</h3>
+                <p id="allowedRequests">--</p>
+            </div>
+
+            <div class="card blocked">
                 <h3>Blocked Requests</h3>
                 <p id="blockedRequests">--</p>
             </div>
 
-            <div class="card">
+            <div class="card flagged">
+                <h3>Flagged Requests</h3>
+                <p id="flaggedRequests">--</p>
+            </div>
+
+            <div class="card latency">
                 <h3>Average Latency</h3>
                 <p id="avgLatency">--</p>
             </div>
@@ -143,58 +276,440 @@
                 <p id="totalCost">--</p>
             </div>
 
+            <div class="card">
+                <h3>Total Input Tokens</h3>
+                <p id="totalTokensIn">--</p>
+            </div>
+
+            <div class="card">
+                <h3>Total Output Tokens</h3>
+                <p id="totalTokensOut">--</p>
+            </div>
+
+        </div>
+
+        <!-- Recent Traces Section -->
+
+        <div class="traces-section">
+
+            <h2>Recent Traces</h2>
+
+            <p class="traces-subtitle">
+                Latest API requests processed by Sentinel Firewall
+            </p>
+
+            <p id="traceStatus">
+                No traces loaded yet.
+            </p>
+
+            <div class="table-container">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th>Trace ID</th>
+                            <th>Verdict</th>
+                            <th>Latency</th>
+                            <th>Cost</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="tracesTableBody">
+
+                        <tr>
+                            <td colspan="4">
+                                No traces available.
+                            </td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
         </div>
 
     </div>
 
     <script>
+
+        // Load Dashboard Statistics
+
         async function loadStats() {
 
-            const apiKey = document.getElementById("apiKey").value;
-            const status = document.getElementById("status");
+            const apiKey =
+                document.getElementById("apiKey").value;
 
-            if (!apiKey) {
-                status.textContent = "Please enter your API key.";
+            const status =
+                document.getElementById("status");
+
+            const refreshButton =
+                document.getElementById("refreshButton");
+
+            // Check API key
+
+            if (!apiKey.trim()) {
+
+                status.textContent =
+                    "Please enter your API key.";
+
                 return;
             }
 
-            status.textContent = "Loading dashboard...";
+            // Loading state
+
+            status.textContent =
+                "Loading dashboard...";
+
+            refreshButton.disabled = true;
+
+            refreshButton.textContent = "Loading...";
 
             try {
+
+                // Send request to stats API
+
                 const response = await fetch(
                     "http://127.0.0.1:8000/v1/stats",
                     {
                         method: "GET",
+
                         headers: {
                             "X-API-Key": apiKey
                         }
                     }
                 );
 
+                // Check response
+
                 if (!response.ok) {
-                    throw new Error("Request failed: " + response.status);
+
+                    throw new Error(
+                        "Request failed: " + response.status
+                    );
                 }
+
+                // Convert response to JSON
 
                 const data = await response.json();
 
+                // Update dashboard metrics
+
                 document.getElementById("totalRequests").textContent =
-                    data.total_requests;
+                    data.total_requests ?? 0;
+
+                document.getElementById("allowedRequests").textContent =
+                    data.allowed ?? 0;
 
                 document.getElementById("blockedRequests").textContent =
-                    data.blocked;
+                    data.blocked ?? 0;
+
+                document.getElementById("flaggedRequests").textContent =
+                    data.flagged ?? 0;
 
                 document.getElementById("avgLatency").textContent =
-                    Number(data.avg_latency_ms).toFixed(2) + " ms";
+                    Number(data.avg_latency_ms ?? 0).toFixed(2) + " ms";
 
                 document.getElementById("totalCost").textContent =
-                    "$" + Number(data.total_cost_usd).toFixed(6);
+                    "$" + Number(data.total_cost_usd ?? 0).toFixed(6);
 
-                status.textContent = "Dashboard updated successfully.";
+                document.getElementById("totalTokensIn").textContent =
+                    Number(data.total_tokens_in ?? 0).toLocaleString();
 
-            } catch (error) {
-                status.textContent = "Error: " + error.message;
+                document.getElementById("totalTokensOut").textContent =
+                    Number(data.total_tokens_out ?? 0).toLocaleString();
+
+                // Load recent traces after stats
+
+                await loadRecentTraces(apiKey);
+
+                // Success message
+
+                status.textContent =
+                    "Dashboard updated successfully.";
+
             }
+
+            catch (error) {
+
+                status.textContent =
+                    "Error: " + error.message;
+
+            }
+
+            finally {
+
+                refreshButton.disabled = false;
+
+                refreshButton.textContent = "Refresh Stats";
+
+            }
+
         }
+        
+async function loadRecentTraces(apiKey) {
+
+    const tableBody =
+        document.getElementById("tracesTableBody");
+
+    const traceStatus =
+        document.getElementById("traceStatus");
+
+    traceStatus.textContent = "Loading recent traces...";
+
+    try {
+
+        const response = await fetch(
+            "http://127.0.0.1:8000/v1/traces?limit=10",
+            {
+                method: "GET",
+                headers: {
+                    "X-API-Key": apiKey
+                }
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Request failed: " + response.status);
+        }
+
+        // Backend returns a direct array
+        const data = await response.json();
+
+        // Clear old rows
+        tableBody.innerHTML = "";
+
+        // Check if array is empty
+        if (data.length === 0) {
+
+            const row = document.createElement("tr");
+            const cell = document.createElement("td");
+
+            cell.colSpan = 4;
+            cell.textContent = "No traces available.";
+
+            row.appendChild(cell);
+            tableBody.appendChild(row);
+
+            traceStatus.textContent = "No requests found.";
+
+            return;
+        }
+
+        // Display traces
+        for (const trace of data) {
+
+            const row = document.createElement("tr");
+
+            // Trace ID
+            const traceIdCell = document.createElement("td");
+
+            traceIdCell.textContent = trace.trace_id;
+            traceIdCell.className = "trace-id";
+
+            // Verdict
+            const verdictCell = document.createElement("td");
+
+            verdictCell.textContent =
+                String(trace.verdict).toUpperCase();
+
+            verdictCell.className =
+                "verdict-" + trace.verdict;
+
+            // Latency
+            const latencyCell = document.createElement("td");
+
+            latencyCell.textContent =
+                Number(trace.latency_ms ?? 0).toFixed(2) + " ms";
+
+            // Cost
+            const costCell = document.createElement("td");
+
+            costCell.textContent =
+                "$" + Number(trace.cost_usd ?? 0).toFixed(6);
+
+            // Add cells to row
+            row.appendChild(traceIdCell);
+            row.appendChild(verdictCell);
+            row.appendChild(latencyCell);
+            row.appendChild(costCell);
+
+            // Add row to table
+            tableBody.appendChild(row);
+        }
+
+        traceStatus.textContent =
+            "Showing " + data.length + " recent traces.";
+
+    }
+
+    catch (error) {
+
+        tableBody.innerHTML = "";
+
+        traceStatus.textContent =
+            "Error loading traces: " + error.message;
+
+    }
+
+}
+
+
+        // Load Recent Traces
+
+        // async function loadRecentTraces(apiKey) {
+
+        //     const tableBody =
+        //         document.getElementById("tracesTableBody");
+
+        //     const traceStatus =
+        //         document.getElementById("traceStatus");
+
+        //     traceStatus.textContent =
+        //         "Loading recent traces...";
+
+        //     try {
+
+        //         // Send request to traces API
+
+        //         const response = await fetch(
+        //             "http://127.0.0.1:8000/v1/traces?limit=10",
+        //             {
+        //                 method: "GET",
+
+        //                 headers: {
+        //                     "X-API-Key": apiKey
+        //                 }
+        //             }
+        //         );
+
+        //         // Check response
+
+        //         if (!response.ok) {
+
+        //             throw new Error(
+        //                 "Request failed: " + response.status
+        //             );
+        //         }
+
+        //         // Convert response to JSON
+
+        //         const data = await response.json();
+
+        //         // Clear previous table rows
+
+        //         tableBody.innerHTML = "";
+
+        //         // Check if traces exist
+
+        //         if (!data.traces || data.traces.length === 0) {
+
+        //             const row = document.createElement("tr");
+
+        //             const cell = document.createElement("td");
+
+        //             cell.colSpan = 4;
+
+        //             cell.textContent = "No traces available.";
+
+        //             row.appendChild(cell);
+
+        //             tableBody.appendChild(row);
+
+        //             traceStatus.textContent =
+        //                 "No requests found.";
+
+        //             return;
+        //         }
+
+        //         // Display each trace
+
+        //         for (const trace of data.traces) {
+
+        //             const row = document.createElement("tr");
+
+        //             // Trace ID
+
+        //             const traceIdCell =
+        //                 document.createElement("td");
+
+        //             traceIdCell.textContent = trace.trace_id;
+
+        //             traceIdCell.className = "trace-id";
+
+        //             // Verdict
+
+        //             const verdictCell =
+        //                 document.createElement("td");
+
+        //             verdictCell.textContent =
+        //                 String(trace.verdict ?? "unknown").toUpperCase();
+
+        //             verdictCell.className =
+        //                 "verdict-" + trace.verdict;
+
+        //             // Latency
+
+        //             const latencyCell =
+        //                 document.createElement("td");
+
+        //             latencyCell.textContent =
+        //                 Number(trace.latency_ms ?? 0).toFixed(2) + " ms";
+
+        //             // Cost
+
+        //             const costCell =
+        //                 document.createElement("td");
+
+        //             costCell.textContent =
+        //                 "$" + Number(trace.cost_usd ?? 0).toFixed(6);
+
+        //             // Add cells to row
+
+        //             row.appendChild(traceIdCell);
+
+        //             row.appendChild(verdictCell);
+
+        //             row.appendChild(latencyCell);
+
+        //             row.appendChild(costCell);
+
+        //             // Add row to table
+
+        //             tableBody.appendChild(row);
+
+        //         }
+
+        //         traceStatus.textContent =
+        //             "Showing " + data.traces.length + " recent traces.";
+
+        //     }
+
+        //     catch (error) {
+
+        //         tableBody.innerHTML = "";
+
+        //         const row = document.createElement("tr");
+
+        //         const cell = document.createElement("td");
+
+        //         cell.colSpan = 4;
+
+        //         cell.textContent = "Unable to load traces.";
+
+        //         row.appendChild(cell);
+
+        //         tableBody.appendChild(row);
+
+        //         traceStatus.textContent =
+        //             "Error loading traces: " + error.message;
+
+        //     }
+
+        // }
+
     </script>
 
 </body>

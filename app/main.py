@@ -14,6 +14,8 @@ from app.guards.input_guard import evaluate_input
 from app.output_guard import evaluate_output
 from app.models import StatsResponsefields
 from .store import get_db_connection
+from fastapi import Query
+
 
 @asynccontextmanager
 async def lifespan(app:FastAPI):
@@ -203,7 +205,25 @@ async def stats_endpoint(api_key: str = Depends(verify_api_key)):
     return result
 
 
-
+@app.get("/v1/traces")
+def read_recent_traces(
+    limit:int = Query(default=10, ge=1, le=100) , api_key: str = Depends(verify_api_key)
+):
+    conn=get_db_connection()
+    traces=conn.execute("""
+    SELECT 
+        trace_id, time, verdict, latency_ms, cost_usd
+        FROM traces
+        ORDER BY time DESC
+        LIMIT ?
+        """,(limit,)).fetchall()
+    conn.close()
+    result=[]
+    for trace in traces:
+        dict_converted=dict(trace)
+        result.append(dict_converted)
+    return result     
+        
 
 #   python -m venv venv 
 #   uvicorn app.main:app --reload
